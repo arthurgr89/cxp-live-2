@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CXP Live</title>
+<title>CXP Live 2</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -229,7 +229,7 @@
 
   <header>
     <img id="cxpLogo" style="display:none; max-height:225px; max-width:90%; object-fit:contain; margin:0 auto 20px; border-radius:6px;" alt="Logo CXP">
-    <h1>CXP Live</h1>
+    <h1>CXP Live 2</h1>
     <p class="sub">Envio de tracklog, verificação de espaço aéreo e apuração em tempo real.</p>
     <div class="conn-status" id="connStatus"><span class="conn-dot"></span><span id="connText">Conectando ao banco...</span></div>
     <img id="eventLogo" style="display:none; max-height:248px; max-width:95%; object-fit:contain; margin:20px auto 0; border-radius:6px;" alt="Logo do evento">
@@ -495,7 +495,7 @@
       </details>
 
       <div class="toast" id="orgToast"></div>
-      <p class="disclosure">A lista e os voos ficam salvos no seu banco de dados (Supabase) — persistem entre sessões e dispositivos. Trocar a lista de pilotos não apaga os PINs já cadastrados.</p>
+      <p class="disclosure">A lista e os voos ficam salvos no seu banco de dados — persistem entre sessões e dispositivos. Trocar a lista de pilotos não apaga os PINs já cadastrados.</p>
     </div>
 
     <div class="card">
@@ -1863,6 +1863,7 @@
       }
       if(!s.markerOn){ s.marker.addTo(pilotMapLayers.cmp); s.markerOn = true; }
       s.marker.setLatLng([lat, lon]);
+      s.curAlt = alt;
       shown.push(s);
       // Cauda: pontos em índices FIXOS (múltiplos do stride) + ponta interpolada no começo e no fim,
       // assim o desenho não "treme" quando a janela anda (antes a amostragem mudava a cada quadro)
@@ -1883,7 +1884,7 @@
     const ready = cmpAll.ready && cmpAll.date === cmpDate;
     const everyone = ready ? Object.values(cmpAll.pilots).map(pg => cmpScoreAt(pg, cmpT)).filter(v => v !== null) : [];
     shown.forEach(s => {
-      const nm = escapeHtml(cmpShortName(s.name));
+      const nm = escapeHtml(cmpShortName(s.name)) + (typeof s.curAlt === 'number' ? ` · ${s.curAlt} m` : '');
       const mine = ready ? cmpScoreAt(cmpAll.pilots[String(s.id)], cmpT) : null;
       if(mine === null){ s.marker.setTooltipContent(nm); return; }
       let pos = 1;
