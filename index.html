@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CXP Live 2</title>
+<title>CXP Live</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -229,7 +229,7 @@
 
   <header>
     <img id="cxpLogo" style="display:none; max-height:225px; max-width:90%; object-fit:contain; margin:0 auto 20px; border-radius:6px;" alt="Logo CXP">
-    <h1>CXP Live 2</h1>
+    <h1>CXP Live</h1>
     <p class="sub">Envio de tracklog, verificação de espaço aéreo e apuração em tempo real.</p>
     <div class="conn-status" id="connStatus"><span class="conn-dot"></span><span id="connText">Conectando ao banco...</span></div>
     <img id="eventLogo" style="display:none; max-height:248px; max-width:95%; object-fit:contain; margin:20px auto 0; border-radius:6px;" alt="Logo do evento">
@@ -495,7 +495,7 @@
       </details>
 
       <div class="toast" id="orgToast"></div>
-      <p class="disclosure">A lista e os voos ficam salvos no banco de dados — persistem entre sessões e dispositivos. Trocar a lista de pilotos não apaga os PINs já cadastrados.</p>
+      <p class="disclosure">A lista e os voos ficam salvos no seu banco de dados (Supabase) — persistem entre sessões e dispositivos. Trocar a lista de pilotos não apaga os PINs já cadastrados.</p>
     </div>
 
     <div class="card">
@@ -1402,6 +1402,9 @@
         if(typeof result.distanceKm === 'number'){
           const km = (Math.round(result.distanceKm * 100) / 100).toLocaleString('pt-BR', { minimumFractionDigits:2, maximumFractionDigits:2 });
           html += `<span style="display:inline-block; padding:4px 10px; border-radius:20px; font-size:12px; font-weight:600; margin-right:6px; margin-bottom:6px; background:rgba(0,102,255,0.15); color:var(--text); border:1px solid var(--thermal);">Distância: <span style="color:var(--lift);">${km} km</span></span>`;
+          if(typeof result.timeSec === 'number'){
+            html += `<span style="display:inline-block; padding:4px 10px; border-radius:20px; font-size:12px; font-weight:600; margin-right:6px; margin-bottom:6px; background:rgba(0,102,255,0.15); color:var(--text); border:1px solid var(--thermal);">Tempo: <span style="color:var(--lift);">${fmtRaceTime(result.timeSec)}</span></span>`;
+          }
           if(result.startDetected === false){
             html += `<div class="hint" style="margin-top:2px;">Largada válida não detectada: a distância mostrada vai só até a saída do cilindro de largada.</div>`;
           }
@@ -1575,11 +1578,19 @@
     });
   }
 
+  // hh:mm:ss a partir de segundos
+  function fmtRaceTime(sec){
+    sec = Math.round(sec);
+    const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = sec % 60;
+    return [h, m, x].map(v => String(v).padStart(2, '0')).join(':');
+  }
+
   function cmpRenderChips(){
     const box = document.getElementById('cmpChips');
     box.innerHTML = cmpSelected.map(s => {
       const km = typeof s.distanceKm === 'number'
-        ? ' · ' + (Math.round(s.distanceKm * 100) / 100).toLocaleString('pt-BR', { minimumFractionDigits:2, maximumFractionDigits:2 }) + ' km' : '';
+        ? ' · ' + (Math.round(s.distanceKm * 100) / 100).toLocaleString('pt-BR', { minimumFractionDigits:2, maximumFractionDigits:2 }) + ' km'
+          + (typeof s.timeSec === 'number' ? ' · ' + fmtRaceTime(s.timeSec) : '') : '';
       return `<span class="cmp-chip" style="border-color:${s.color};">
         <span class="dot" style="background:${s.color};"></span>
         <span>${escapeHtml(cmpShortName(s.name))}${s.loading ? ' · carregando...' : escapeHtml(km)}</span>
@@ -1629,13 +1640,15 @@
         const result = await checkFlight(row.content, date);
         if(typeof result.startGate === 'number') cmpAll.gate = result.startGate;
         const track = (result.track || []).map(q => ({ lat:q.lat, lon:q.lon, alt:q.alt, time:q.time }));
-        entry = cmpCache[key] = { track, distanceKm: typeof result.distanceKm === 'number' ? result.distanceKm : null };
+        entry = cmpCache[key] = { track, distanceKm: typeof result.distanceKm === 'number' ? result.distanceKm : null, timeSec: typeof result.timeSec === 'number' ? result.timeSec : null };
       }
       if(!stillValid()) return;
       if(!entry.track.length) throw new Error('tracklog vazio');
-      s.track = entry.track; s.distanceKm = entry.distanceKm; s.loading = false;
+      s.track = entry.track; s.distanceKm = entry.distanceKm; s.timeSec = entry.timeSec; s.loading = false;
       s.line = L.polyline(s.track.map(q => [q.lat, q.lon]), { color:s.color, weight:2, opacity:0.3 }).addTo(pilotMapLayers.cmp);
-      s.trail = L.polyline([], { color:s.color, weight:4, opacity:0.95 }).addTo(pilotMapLayers.cmp);
+      s.trail = L.polyline([], { color:s.color, weight:4, opacity:0.95, smoothFactor:0 }).addTo(pilotMapLayers.cmp);
+      { const n = s.track.length, dt = n > 1 ? (s.track[n - 1].time - s.track[0].time) / (n - 1) : 1;
+        s.stride = Math.max(1, Math.round(CMP_TRAIL_SEC / Math.max(dt, 0.1) / 300)); }
       s.marker = L.circleMarker([s.track[0].lat, s.track[0].lon], { radius:7, color:'#fff', weight:2, fillColor:s.color, fillOpacity:1 });
       const side = [['right', [9, 0]], ['left', [-9, 0]], ['top', [0, -9]], ['bottom', [0, 9]], ['right', [9, 14]]][Math.max(0, CMP_COLORS.indexOf(s.color))];
       s.marker.bindTooltip(cmpShortName(s.name), { permanent:true, direction:side[0], offset:side[1], className:'cmp-tip' });
@@ -1842,10 +1855,17 @@
       if(!s.markerOn){ s.marker.addTo(pilotMapLayers.cmp); s.markerOn = true; }
       s.marker.setLatLng([lat, lon]);
       shown.push(s);
-      const j = Math.max(0, cmpIndexAtOrBefore(tr, cmpT - CMP_TRAIL_SEC));
-      const stride = Math.max(1, Math.floor((i - j) / 300));
+      // Cauda: pontos em índices FIXOS (múltiplos do stride) + ponta interpolada no começo e no fim,
+      // assim o desenho não "treme" quando a janela anda (antes a amostragem mudava a cada quadro)
+      const tailT = cmpT - CMP_TRAIL_SEC;
+      const j = cmpIndexAtOrBefore(tr, tailT);
+      const stride = s.stride || 1;
       const pts = [];
-      for(let k = j; k <= i; k += stride) pts.push([tr[k].lat, tr[k].lon]);
+      if(j >= 0 && j < tr.length - 1){
+        const a = tr[j], b = tr[j + 1], f = b.time > a.time ? (tailT - a.time) / (b.time - a.time) : 0;
+        pts.push([a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f]);
+      }
+      for(let k = Math.ceil((Math.max(j, -1) + 1) / stride) * stride; k <= i; k += stride) pts.push([tr[k].lat, tr[k].lon]);
       pts.push([lat, lon]);
       s.trail.setLatLngs(pts);
     });
