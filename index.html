@@ -1748,10 +1748,10 @@
     return [a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
   }
   function cmpRankOf(id, t){
-    const mine = cmpProgressAt(cmpAll.pilots[id], t);
+    const mine = cmpScoreAt(cmpAll.pilots[id], t);
     if(mine === null) return null;
     let pos = 1;
-    for(const k in cmpAll.pilots){ const v = cmpProgressAt(cmpAll.pilots[k], t); if(v !== null && v > mine + 1e-6) pos++; }
+    for(const k in cmpAll.pilots){ const v = cmpScoreAt(cmpAll.pilots[k], t); if(v !== null && v > mine + 1e-6) pos++; }
     return pos;
   }
   function cmpUpdateOthers(){
@@ -1836,6 +1836,15 @@
     return a[lo][1] + (a[hi][1] - a[lo][1]) * f;
   }
 
+  // Pontuação para a classificação: quem já chegou ao ESS fica à frente de todos, ordenado pelo horário
+  // de chegada (o primeiro a bater o ESS é o 1º); os demais, por progresso na prova
+  function cmpScoreAt(pg, t){
+    const v = cmpProgressAt(pg, t);
+    if(v === null) return null;
+    if(pg && typeof pg.ess === 'number' && t >= pg.ess) return 1000000 - pg.ess;
+    return v;
+  }
+
   function cmpUpdate(){
     document.getElementById('cmpClock').textContent = cmpClock(cmpT);
     const shown = [];
@@ -1872,10 +1881,10 @@
     // posição na prova neste instante: 1st, 2nd... (quem ainda não largou fica só com o nome)
     cmpUpdateOthers();
     const ready = cmpAll.ready && cmpAll.date === cmpDate;
-    const everyone = ready ? Object.values(cmpAll.pilots).map(pg => cmpProgressAt(pg, cmpT)).filter(v => v !== null) : [];
+    const everyone = ready ? Object.values(cmpAll.pilots).map(pg => cmpScoreAt(pg, cmpT)).filter(v => v !== null) : [];
     shown.forEach(s => {
       const nm = escapeHtml(cmpShortName(s.name));
-      const mine = ready ? cmpProgressAt(cmpAll.pilots[String(s.id)], cmpT) : null;
+      const mine = ready ? cmpScoreAt(cmpAll.pilots[String(s.id)], cmpT) : null;
       if(mine === null){ s.marker.setTooltipContent(nm); return; }
       let pos = 1;
       for(const v of everyone) if(v > mine + 1e-6) pos++;
